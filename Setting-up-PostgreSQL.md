@@ -17,8 +17,9 @@ some info:
 ==========
 
 the development + test databases are linked (sort of) so that when the development database
-is reset (using `rails db:reset`), the test database is also reset.
-(see [rails@v5.1.5:activerecord/lib/active_record/tasks/database_tasks.rb#L312-L313][rails-db-source])
+is reset (using `rails db:reset`), the test database is also reset
+(see [rails@v5.1.5:activerecord/lib/active_record/tasks/database_tasks.rb#L312-L313][rails-db-source]).
+to avoid permission headaches, use the same user for development/test.
 
 
 [SequelPro]: https://github.com/sequelpro/sequelpro
