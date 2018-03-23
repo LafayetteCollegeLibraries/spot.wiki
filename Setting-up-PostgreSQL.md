@@ -1,7 +1,5 @@
 Coming from a background of using a MySQL GUI console (s/o to [SequelPro] for the ease of use), I ran into a few headaches setting up PostgreSQL in this app. In an effort to save brainspace, here's how (I think) it gets set up.
 
-Update `spot_user` to the appropriate name. See [config/database.yml] for up-to-date database names. You'll need to do this process for the production server as well.
-
     CREATE USER spot_user WITH PASSWORD 'password';
     ALTER USER spot_user CREATEDB;
     CREATE DATABASE spot_dev OWNER spot_user;
@@ -12,6 +10,12 @@ Update `spot_user` to the appropriate name. See [config/database.yml] for up-to-
 
 note:
 =====
+
+Update `spot_user` to the appropriate name. See [config/database.yml] for up-to-date database names. You'll need to do this process for the production server as well.
+
+some info:
+==========
+
 the development + test databases are linked (sort of) so that when the development database
 is reset (using `rails db:reset`), the test database is also reset.
 (see [rails@v5.1.5:activerecord/lib/active_record/tasks/database_tasks.rb#L312-L313][rails-db-source])
