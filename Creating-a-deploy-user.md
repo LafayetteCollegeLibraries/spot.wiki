@@ -5,6 +5,10 @@ These are my notes after fiddling with this for a half-hour.
 create a `deployers` group
 ==========================
 
++ add yourself to it.
+
+This will allow others to make edits to deployed code without having to use `sudo` for everything (as long as permissions are group-writable).
+
 ```
 sudo groupadd deployers
 sudo usermod -a -G deployers <your username>
