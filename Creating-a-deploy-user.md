@@ -2,6 +2,8 @@ A goal for Spot is to have a thorough Capistrano integration allowing us to run 
 
 These are my notes after fiddling with this for a half-hour.
 
+(Also, this is for Lafayette environments, which are RHEL7 as of Spring 2018)
+
 create a `deployers` group
 ==========================
 
