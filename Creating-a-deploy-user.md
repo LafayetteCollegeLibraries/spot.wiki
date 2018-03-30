@@ -2,18 +2,29 @@ A goal for Spot is to have a thorough Capistrano integration allowing us to run 
 
 These are my notes after fiddling with this for a half-hour.
 
+create a `deployers` group
+==========================
+
+```
+sudo groupadd deployers
+sudo usermod -a -G deployers <your username>
+```
+
+
 create the user account
 =======================
 
 ```
-sudo useradd -m --system -G deployers deploy
+sudo useradd -m --system -g deployers -G deploy deploy
 ```
 
 ### notes
 
 - `-m` creates the user's home directory
 - `--system` creates the user as a system user (without a password)
-- `-G deployers` adds the user to the group `deployers`
+- `-g deployers` sets the user's main group to deployers
+- `-G deploy` gives the user a secondary group after itself
+  - this one is probably unnecessary, and `--no-user-group` could probably be used
 
 create the user's .ssh folder
 =============================
