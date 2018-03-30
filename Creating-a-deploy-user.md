@@ -63,3 +63,8 @@ ssh deploy@<server>
 ```
 
 It should successfully log you into the server as the deploy user.
+
+see also
+========
+
+- https://www.phusionpassenger.com/library/walkthroughs/deploy/ruby/ownserver/apache/oss/el7/deploy_app.html#rails_login-to-your-server-create-a-user-for-the-app
