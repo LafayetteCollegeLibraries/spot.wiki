@@ -7,11 +7,7 @@ Coming from a background of using a MySQL GUI console (s/o to [SequelPro] for th
     CREATE DATABASE spot_test OWNER spot_user;
     GRANT ALL ON DATABASE spot_test TO spot_user;
 
-
-note:
-=====
-
-Update `spot_user` to the appropriate name. See [config/database.yml] for up-to-date database names. You'll need to do this process for the production server as well.
+**note**: Update `spot_user` to the appropriate name. See [config/database.yml] for up-to-date database names. You'll need to do this process for the production server as well.
 
 some info:
 ==========
@@ -25,3 +21,8 @@ to avoid permission headaches, use the same user for development/test.
 [SequelPro]: https://github.com/sequelpro/sequelpro
 [config/database.yml]: https://github.com/LafayetteCollegeLibraries/spot/blob/master/config/database.yml
 [rails-db-source]: https://github.com/rails/rails/blob/v5.1.5/activerecord/lib/active_record/tasks/database_tasks.rb#L299-L300
+
+notes
+=====
+
+be sure to install `postgresql-libs` and `postgresql-devel` so that the `pg` gem can hook into PostgreSQL.
