@@ -92,8 +92,8 @@ class FrenchSolrizableResource < Spot::SolrizableResource
 end
 ```
 
-The secret-sauce of SolrizableResource is that we're creating a tuple
-(most of the time, sometimes it's a single value) for the DeepIndexingService that provides
+The purpose of `SolrizableResource#solrize` is that we're creating a tuple
+(most of the time, sometimes it's a single value) for `Hyrax::DeepIndexingService` that provides
 the URI and a label for the item.
 
 ```ruby
