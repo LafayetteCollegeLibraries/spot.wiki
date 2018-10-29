@@ -15,13 +15,13 @@ class Work < ActiveFedora::Base
 end
 ```
 
-Then, update the property definition to include a `class_name` that'll we'll add later:
+Then, update the property definition to include a `class_name` of `Solr::SolrizableResource`:
 
 ```ruby
 class Work < ActiveFedora::Base
   # ...
   property :subject, predicate: ::RDF::Vocab::DC11.subject,
-                     class_name: Spot::ControlledVocabularies::Subject
+                     class_name: Spot::SolrizableResource
   # ...
 end
 ```
@@ -43,46 +43,50 @@ Note: this needs to be at the bottom of the class. From the `Hyrax::BasicMetadat
   > This must be mixed after all other properties are defined because no other
   > properties will be defined once accepts_nested_attributes_for is called
 
-## create the property class
+## Note on [`Spot::SolrizableResource`]
 
-We added a mention to a `class_name` property in the model and now we need to create that class. 
-What this is doing is replacing the standard property configuration with a subclass of
-`ActiveTriples::Resource` that 1) defines a `solrize` method that produces a tuple like:
+For storing both the URIs and labels of a value in Solr, we're using a slightly modified
+version of [`Hyrax::DeepIndexingService`] that doesn't depend on the `Hyrax::BasicMetadata`
+mixin. When we index our works, this service iterates through the fields defined in
+`WorkClass.controlled_properties` and calls `#solrize` on them. Since the default
+property class doesn't have a `#solrize` method, we need to provide a class that does.
+
+Originally, I was planning to use an individual class for each property, but really, the
+only thing that changes between the properties might be predicate used for the label.
+So instead we're using a generalized class (Spot::SolrizableResource) that can be
+extended to change the `rdf_label` property. By default, the following predicates are
+checked:
+
+  - RDF::Vocab::SKOS.prefLabel
+  - RDF::Vocab::DC.title
+  - RDF::RDFS.label
+  - RDF::Vocab::SKOS.altLabel
+  - RDF::Vocab::SKOS.hiddenLabel
+
+If you need to change this, you can simply subclass SolrizableResource and configure
+the rdf_label property:
 
 ```ruby
-# [uri, { label: "String label$#{uri}" }]
-[
-  'http://id.loc.gov/authorities/subjects/sh85062079',
-  { label: 'Horror in art$http://id.loc.gov/authorities/subjects/sh85062079' }
-]
-```
-
-and 2) assigns the predicate for the label. This looks like:
-
-```ruby
-# lib/spot/controlled_vocabularies/subject.rb
-module Spot
-  module ControlledVocabularies
-    class Subject < ::ActiveTriples::Resource
-      configure rdf_label: ::RDF::Vocab::MADS.authoritativeLabel
-
-      def solrize
-        return [rdf_subject.to_s] if rdf_label.first.to_s.blank? || rdf_label.first.to_s == rdf_subject.to_s
-        [rdf_subject.to_s, { label: "#{rdf_label.first}$#{rdf_subject}" }]
-      end
-    end
-  end
+class SomeOtherResource < Spot::SolrizableResource
+  configure rdf_label: RDF::URI('/some/other/predicate')
 end
 ```
 
-Note: this copies the work in [hyrax:lib/hyrax/controlled_vocabularies/location.rb]. This code pulls the first
-value it finds for `rdf_label`, which can sometimes have multiple language values. We've added code in
-our Language class to pull the preferred language (see: [spot:lib/spot/controlled_vocabularies/language.rb]).
-In the future, we may make this a base class and only need future classes to subclass the base and configure the 
-rdf_label predicate.
+Also of note: SolrizableResource will find the first value of a preferred language (in our case, English)
+for a value. I was finding that occasionally a non-English value was being stored, which won't work for us.
+To change this, you can redefine the `preferred_language` private method to return a symbol for your
+preferred language:
 
-[hyrax:lib/hyrax/controlled_vocabularies/location.rb]: https://github.com/samvera/hyrax/blob/f3fcaea/lib/hyrax/controlled_vocabularies/location.rb
-[spot:lib/spot/controlled_vocabularies/language.rb]: https://github.com/LafayetteCollegeLibraries/spot/blob/6e9b926/lib/spot/controlled_vocabularies/language.rb
+```ruby
+class FrenchSolrizableResource < Spot::SolrizableResource
+  private
+  def preferred_language
+    :fr
+  end
+end
+```
+[`Hyrax::DeepIndexingService`]: https://github.com/LafayetteCollegeLibraries/spot/blob/edc495c/app/indexers/hyrax/deep_indexing_service.rb
+[`Spot::SolrizableResource`]: https://github.com/LafayetteCollegeLibraries/spot/blob/f0934c3/lib/spot/solrizable_resource.rb
 
 ## update the form fields
 
