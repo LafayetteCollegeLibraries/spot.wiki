@@ -3,6 +3,11 @@ That autocomplete form field for Based Near is pretty nice, right? You'd like to
 (Note: in this guide, we'll add support for LOC Subject Headings but we won't go into how to
 add the values to a Questioning Authority `TableBasedAuthority`. Perhaps expect a guide soon?)
 
+The steps!
+
+- [Update your model](#update-your-model)
+- [Update the form fields](#update-the-form-fields)
+
 ## Update your model
 
 There are three places in the model that you'll have to update. First, add the property name
@@ -44,7 +49,7 @@ Note: this needs to be at the bottom of the class. From the `Hyrax::BasicMetadat
   > This must be mixed after all other properties are defined because no other
   > properties will be defined once accepts_nested_attributes_for is called
 
-## Note on [`Spot::SolrizableResource`]
+### Note on [`Spot::SolrizableResource`]
 
 For storing both the URIs and labels of a value in Solr, we're using a slightly modified
 version of [`Hyrax::DeepIndexingService`] that doesn't depend on the `Hyrax::BasicMetadata`
