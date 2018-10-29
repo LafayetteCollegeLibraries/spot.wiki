@@ -1,4 +1,6 @@
-That autocomplete form field for Based Near is pretty nice, right? You'd like to add one for another field? Cool! There are few steps involved to get started.
+That autocomplete form field for Based Near is pretty nice, right? You'd like to add one for another field? Cool! Thanks to the work in [spot#71], this is relatively straight-forward (if requiring a bunch of steps).
+
+[spot#71]: https://github.com/LafayetteCollegeLibraries/spot/pull/71
 
 (Note: in this guide, we'll add support for LOC Subject Headings but we won't go into how to
 add the values to a Questioning Authority `TableBasedAuthority`. Perhaps expect a guide soon?)
