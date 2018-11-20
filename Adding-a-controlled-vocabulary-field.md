@@ -134,9 +134,8 @@ key                            | uses
 
 #### `:controlled_vocabulary`
 
-`:controlled_vocabulary` inputs are handy for external vocabularies whose
-id values are RDF URIs. An example payload from this kind of endpoint would
-look like:
+These inputs are handy for external vocabularies whose id values are RDF URIs.
+An example payload from this kind of endpoint would look like:
 
 ```json
 [
@@ -232,10 +231,16 @@ If the value you're getting back is the same as the value you're
 storing, then you're all set at this point. If you need to translate
 the value back to the label for the indexer, you'll need to define
 a method to do that. Usually this method will just call a local
-service built for that purpose
+service built for that purpose. See [language label indexing] and
+our [local iso639-1 service] for examples.
+
+[language label indexing]: https://github.com/LafayetteCollegeLibraries/spot/blob/0dd63a5/app/indexers/publication_indexer.rb#L24-L31
+[local iso639-1 service]: https://github.com/LafayetteCollegeLibraries/spot/blob/0dd63a5/app/services/spot/iso6391.rb
 
 
-As these three types go, `:multi_value` inputs require the least amount of setup.
+#### `:multi_value`
+
+As the three types go, `:multi_value` inputs require the least amount of setup.
 Simply create a QA endpoint, add the URL to the partial (it'll look like
 `/authorities/local/search/<name>`) and you're all set. This is good for
 inputs where we want to suggest terms but not exactly require them (ex. keywords).
@@ -244,5 +249,59 @@ labels we want to use.
 
 ### update `hyrax/autocomplete.es6`
 
+The default for the autocomplete widgets is to use the [`jquery-ui` autocomplete],
+which presents as a text input that adds a simple dropdown. Personally, I prefer
+the look of the [Select2] input that is only used for `based_near` in Hyrax
+out of the box. `:controlled_vocabulary` and `:local_controlled_vocabulary`
+inputs are built specifically for this layout, so this step is important
+for those. 
+
+In `app/assets/javascripts/hyrax/autocomplete.es6`, you'll need
+to add the field names onto the switch statement that returns
+a `new LinkedData` element:
+
+```diff
+  export default class Autocomplete {
+    setup (element, fieldName, url) {
+      switch(fieldName) {
++       case 'keyword':
+        case 'based_near':
+          new LinkedData(element, url)
+        // ...
+      }
+  }
+```
+
+[`jquery-ui` autocomplete]: https://jqueryui.com/autocomplete/
+[Select2]: https://select2.org
+
 <a id="select-box"></a>
 #### Using a `<select>` input 
+
+For authorities with <15 values, it may be preferable to present
+a `<select>` input for these options. To add this input, use
+the following partial instead:
+
+```erb
+<%# app/views/records/edit_fields/_division.html.erb %>
+<% service = DivisionService.new %>
+<%= f.input :key,
+            as: :multi_value_select,
+            collection: service.select_active_options,
+            include_blank: true,
+            input_html: { class: 'form-control' }
+%>
+```
+
+In this case, `DivisionService` would be a class that simply
+inherits from `Hyrax::QaSelectService` to render the YAML
+values as those that the form builder can translate into a
+`<select>` box:
+
+```ruby
+class DivisonService < Hyrax::QaSelectService
+  def initialize(_auth_name = nil)
+    super('division')
+  end
+end
+```
