@@ -1,151 +1,122 @@
-That autocomplete form field for Based Near is pretty nice, right? You'd like to add one for another field? Cool! Thanks to the work in [spot#71], this is relatively straight-forward (if requiring a bunch of steps).
+This is a guide to (hopefully) ease your pain as you go through the
+Rube Goldberg-ian steps needed to add a controlled vocabulary field
+to a work model. I think things are easier than they previously
+were, but it could always get better. 
 
-[spot#71]: https://github.com/LafayetteCollegeLibraries/spot/pull/71
+## adding an authority
 
-(Note: in this guide, we'll add support for LOC Subject Headings but we won't go into how to
-add the values to a Questioning Authority `TableBasedAuthority`. Perhaps expect a guide soon?)
+- add local authority data
+- add remote authority data
+- update `records/edit_fields` partial
+- update form handling (optional)
+- update indexing (optional)
 
-The steps!
+### add local authority data
 
-- [Update your model](#update-your-model)
-- [Update the form fields](#update-the-form-fields)
+- add authority yaml file
 
-## Update your model
+This is by far the easiest way to add a local authority, but it will
+depend on you to manage it. See the [questioning_authority guide](https://github.com/samvera/questioning_authority#in-yaml-files) for
+info about how to set this up.
 
-There are three places in the model that you'll have to update. First, add the property name
-to the `WorkModel.controlled_properties` class attribute:
+- host remote authority locally
 
-```ruby
-class Work < ActiveFedora::Base
-  class_attribute :controlled_properties
-  self.controlled_properties = [:subject]
-  # ...
-end
+`questioning_authority` provides a way to use a local database table for
+vocabularies, which is helpful for cutting down request times when
+querying a third-party service. the downside is that you are then
+responsible for ensuring that the data is up-to-date.
+
+To load a vocabulary, use the following rake task:
+
+```
+bundle exec rails spot:rdf:import[name-of-vocabulary, http://example.org/path/to/vocab.nt]
 ```
 
-Then, update the property definition to include a `class_name` of `Solr::SolrizableResource`:
+**Note:** The [RDF authority parser] being used is a custom one that
+will only load items with an `@en` tagged value.
+
+[RDF authority parser]: https://github.com/LafayetteCollegeLibraries/spot/blob/b2d6e57/lib/spot/rdf_authority_parser.rb
+
+You'll then have to tell QA how to access this vocabulary when being
+called from the JSON api path (`/authorities/local/search/:authority`).
+To do so, you'll need to append the `config/initializers/local_authorities.rb`
+file with the following:
 
 ```ruby
-class Work < ActiveFedora::Base
-  # ...
-  property :subject, predicate: ::RDF::Vocab::DC11.subject,
-                     class_name: Spot::SolrizableResource
-  # ...
-end
+Qa::Authorities::Local.register_subauthority(
+  <authority_name>, 
+  'Qa::Authorities::Local::TableBasedAuthority'
+)
 ```
 
-(Note: we're skipping indexing on the model-level, as our indexer will handle this.
 
-Finally, we'll need to add a line to allow a `subject_attributes` property
+### add remote authority data
 
-```ruby
-class Work < ActiveFedora::Base
-  # ...
-  id_blank = proc { |attributes| attributes[:id].blank? }
-  accepts_nested_attributes_for :subject, reject_if: :id_blank, allow_destroy: true
-end
-```
+- questioning_authority out of the box
 
-Note: this needs to be at the bottom of the class. From the `Hyrax::BasicMetadata` mixin:
+Out of the box `questioning_authority` supports:
 
-  > This must be mixed after all other properties are defined because no other
-  > properties will be defined once accepts_nested_attributes_for is called
+- CrossRef
+  - funders
+  - journals
+- GeoNames
+- Getty
+  - aat
+  - tgn
+  - ulan
+- Library of Congress
+  - actionsGranted
+  - agentType
+  - childrensSubjects
+  - classification
+  - countries
+  - ethnographicTerms
+  - genreForms
+  - geographicAreas
+  - graphicMaterials
+  - iso639-1
+  - iso639-2
+  - iso639-5
+  - languages
+  - names
+  - organizations
+  - performanceMediums
+  - preservation
+  - relators
+  - subjects
+- MeSH
+- OCLC FAST
+- OCLC TS
+- TGN languages
 
-### Note on [`Spot::SolrizableResource`]
+To extend that list with another source, follow the [instructions](https://github.com/samvera/questioning_authority#linked-open-data-lod-authorities)
+on the questioning_authority readme.
 
-For storing both the URIs and labels of a value in Solr, we're using a slightly modified
-version of [`Hyrax::DeepIndexingService`] that doesn't depend on the `Hyrax::BasicMetadata`
-mixin. When we index our works, this service iterates through the fields defined in
-`WorkClass.controlled_properties` and calls `#solrize` on them. Since the default
-property class doesn't have a `#solrize` method, we need to provide a class that does.
+### update `records/edit_fields` partial
 
-Originally, I was planning to use an individual class for each property, but really, the
-only thing that changes between the properties might be predicate used for the label.
-So instead we're using a generalized class (Spot::SolrizableResource) that can be
-extended to change the `rdf_label` property. By default, the following predicates are
-checked:
+The following instructions are for setting up an autocomplete
+text input for fields. For fields with <= 15 terms, a
+`<select>` style input may be preferable. [See below](#select-box) for
+a guide.
 
-  - RDF::Vocab::SKOS.prefLabel
-  - RDF::Vocab::DC.title
-  - RDF::RDFS.label
-  - RDF::Vocab::SKOS.altLabel
-  - RDF::Vocab::SKOS.hiddenLabel
+For the most part, the same partial will be used for any of
+the below types of inputs. This looks like:
 
-If you need to change this, you can simply subclass SolrizableResource and configure
-the rdf_label property:
-
-```ruby
-class SomeOtherResource < Spot::SolrizableResource
-  configure rdf_label: RDF::URI('/some/other/predicate')
-end
-```
-
-Also of note: SolrizableResource will find the first value of a preferred language (in our case, English)
-for a value. I was finding that occasionally a non-English value was being stored, which won't work for us.
-To change this, you can redefine the `preferred_language` private method to return a symbol for your
-preferred language:
-
-```ruby
-class FrenchSolrizableResource < Spot::SolrizableResource
-  private
-  def preferred_language
-    :fr
-  end
-end
-```
-
-The purpose of `SolrizableResource#solrize` is that we're creating a tuple
-(most of the time, sometimes it's a single value) for `Hyrax::DeepIndexingService` that provides
-the URI and a label for the item.
-
-```ruby
-# [uri, { label: "String label$#{uri}" }]
-[
-  'http://id.loc.gov/authorities/subjects/sh85062079',
-  { label: 'Horror in art$http://id.loc.gov/authorities/subjects/sh85062079' }
-]
-```
-
-[`Hyrax::DeepIndexingService`]: https://github.com/LafayetteCollegeLibraries/spot/blob/edc495c/app/indexers/hyrax/deep_indexing_service.rb
-[`Spot::SolrizableResource`]: https://github.com/LafayetteCollegeLibraries/spot/blob/f0934c3/lib/spot/solrizable_resource.rb
-
-## update the form fields
-
-Now that we're set-up on the back-end, we need to tell our form all about our new field.
-
-First, let's tell our WorkForm object that the `subject_attributes` parameter is a-okay:
-
-```ruby
-# app/forms/hyrax/work_form.rb
-module Hyrax
-  class WorkForm < Hyrax::Forms::WorkForm
-    # ...
-    def self.build_permitted_params
-      super.tap do |params|
-        params << { subject_attributes: [:id, :_destroy] }
-      end
-    end
-  end
-end
-```
-
-Next, we need to add a partial that provides the form field:
-
-```ruby
-# app/views/records/edit_fields/_subject.html.erb
+```erb
+<%# app/views/records/edit_fields/_your_field.html.erb %>
 <%=
   f.input key,
-  as: :controlled_vocabulary,
+  as: :input_type
   input_html: {
-    class: 'form-control ui-autocomplete-input',
+    class: 'form-control',
     data: {
-      'autocomplete-url' => '/authorities/search/local/subjects',
+      'autocomplete-url' => '/authorities/search/<name>',
       'autocomplete' => key,
     },
   },
   wrapper_html: {
     data: {
-      'autocomplete-url' => '/authorities/search/local/subjects',
+      'autocomplete-url' => '/authorities/search/<name>',
       'field-name' => key
     }
   },
@@ -153,49 +124,125 @@ Next, we need to add a partial that provides the form field:
 %>
 ```
 
-Note: the `wrapper_html` param is necessary to ensure that the controlled vocabulary input box
-is added each time you click 'Add another Subject'.
+The options for `as:` are as follows
 
-Finally, we need to tell the Hyrax `autocomplete.es6` file to use the LinkedData field type for
-our field. Annoyingly, the only way to update this is to copy the file locally and add your
-field to the `switch` statement:
+key                            | uses
+-------------------------------|-----------
+`:controlled_vocabulary`       | for vocabularies that return RDF URIs as ids
+`:local_controlled_vocabulary` | for local vocabularies whose id differs from the labels
+`:multi_value`                 | for plain text values that need a simple autocomplete
 
-```diff
-// app/assets/javascripts/hyrax/autocomplete.es6
-import Default from './autocomplete/default'
-import Resource from './autocomplete/resource'
-import LinkedData from './autocomplete/linked_data'
+#### `:controlled_vocabulary`
 
-export default class Autocomplete {
-  /**
-   * Setup for the autocomplete field.
-   * @param {jQuery} element - The input field to add autocompete to
-   * @param {string} fieldName - The name of the field (e.g. 'based_near')
-   * @param {string} url - The url for the autocompete search endpoint
-   */
-  setup (element, fieldName, url) {
-    switch (fieldName) {
-      case 'work':
-        new Resource(
-          element,
-          url,
-          { excluding: element.data('exclude-work') }
-        )
-        break
-      case 'collection':
-        new Resource(
-          element,
-          url)
-        break
-      case 'based_near':
-+     case 'subject':
-        new LinkedData(element, url)
-      default:
-        new Default(element, url)
-        break
-    }
+`:controlled_vocabulary` inputs are handy for external vocabularies whose
+id values are RDF URIs. An example payload from this kind of endpoint would
+look like:
+
+```json
+[
+  {
+    "id": "http://id.loc.gov/vocabulary/languages/fre",
+    "label": "French"
   }
-}
+]
 ```
 
-And that's it! 
+To use this input, you'll need to do some setup on the WorkModel:
+
+1) give the property a `class_name` that knows how to produce a Solr-izable
+   label.
+2) call the method to allow `ActiveFedora::Base` to handle nested attributes
+   for the property
+
+```ruby
+# app/models/work.rb
+class Work < ActiveFedora::Base
+  # ...
+  # 1)
+  property :keyword, predicate: 'http://some/uri',
+                     class_name: Spot::ControlledVocabularies::Base do |index|
+    index.as :symbol
+  end
+
+  # ...
+  # 2)
+  id_blank = proc { |attributes| attributes[:id].blank? }
+  accepts_nested_attributes_for :keyword, reject_if: id_blank, allow_destroy: true
+end
+```
+
+`Spot::ControlledVocabularies::Base` chooses the first `@en` label among
+the following properties:
+
+- RDF::Vocab::SKOS.prefLabel
+- RDF::Vocab::DC.title
+- RDF::RDFS.label
+- RDF::Vocab::SKOS.altLabel
+- RDF::Vocab::SKOS.hiddenLabel
+- RDF::Vocab::GEONAMES.name
+
+This label is then cached in the application database as an `RdfLabel`,
+which should help prevent multiple trips to fetch the same label. Because
+this is a plain-ol' `ActiveRecord::Base` object with timestamps, you
+can pretty easily clear out old items:
+
+```ruby
+RdfLabel.where('created_at < ?', 30.days.ago).destroy_all
+```
+
+and the next time an item is indexed, it will fetch the label from the source.
+
+#### `:local_controlled_vocabulary`
+
+This type of input was created for locally controlled authorities
+(see: yaml-based qa ones) whose values are not the same as their labels.
+The practical example is the one this was designed to handle: storing
+ISO639-1 2-character values for language, but displaying the full-string
+label. (`"en"` => `"English"`)
+
+To add handling for this, you'll need to:
+
+1) update the form to expect this property to have nested_attributes
+2) tell the indexer how to translate the value to a label (optional)
+
+To update the form, add the field name + '_attributes' to the
+`.build_permitted_params` method and add the field to the
+`.transform_nested_fields!` method call within `.model_attributes`:
+
+```ruby
+class WorkForm < Hyrax::Forms::WorkForm
+  # ...
+  class < self
+    def build_permitted_params
+      super.tap do |params|
+        params << { keyword_attributes: [:id, :_destroy] }
+      end
+    end
+
+    def model_attributes(form_params)
+      super.tap do |params|
+        transform_nested_fields!(params, :keyword)
+      end
+    end
+  end
+end
+```
+
+If the value you're getting back is the same as the value you're
+storing, then you're all set at this point. If you need to translate
+the value back to the label for the indexer, you'll need to define
+a method to do that. Usually this method will just call a local
+service built for that purpose
+
+
+As these three types go, `:multi_value` inputs require the least amount of setup.
+Simply create a QA endpoint, add the URL to the partial (it'll look like
+`/authorities/local/search/<name>`) and you're all set. This is good for
+inputs where we want to suggest terms but not exactly require them (ex. keywords).
+It's also very useful for vocabularies whose values are the same as the
+labels we want to use.
+
+### update `hyrax/autocomplete.es6`
+
+<a id="select-box"></a>
+#### Using a `<select>` input 
