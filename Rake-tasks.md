@@ -7,7 +7,6 @@
 * [spot:rdf:load](#spotrdfload)
 * [spot:roles:create](#spotrolescreate)
 * [spot:roles:default](#spotrolesdefault)
-* [spot:dev_server and spot:test_server](#spotdev_server-and-spottest_server)
 
 ---
 
@@ -111,25 +110,3 @@ bundle exec spot:roles:create roles=list,of,roles
 ```
 
 Creates roles (when not existing) supplied by the environment variable `roles`.
-
-## spot:roles:default
-
-```bash
-bundle exec spot:roles:default
-```
-
-Creates the default roles (currently: 'admin' and 'trustee'; subject to change).
-
-## spot:dev_server and spot:test_server
-
-```bash
-bundle exec spot:dev_server
-```
-
-or 
-
-```bash
-bundle exec spot:test_server
-```
-
-Old-ish task to spin up the Fedora and Solr servers within one console tab. I'd say this is deprecated in favor of having a bunch of tabs open for dev environments. For tests, it's preferred to run `bundle exec rails hydra:test_server` or even [`spot:ci`](#spotci)
